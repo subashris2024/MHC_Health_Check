@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}{% endblock %} - MHC System</title>
+  <link rel="stylesheet" href="/static/bootstrap.min.css">
+  <link rel="stylesheet" href="/static/icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+  <!-- Left side menu -->
+  <aside class="sidebar no-print">
+    <div class="brand">
+      <div class="brand-logo"><i class="bi bi-heart-pulse-fill"></i></div>
+      <div><b>MHC System</b><small>Occupational Health Services</small></div>
+    </div>
+
+    <nav>
+      <div class="menu-title">Menu</div>
+      <a href="/dashboard" class="{{ 'active' if request.path == '/dashboard' }}"><i class="bi bi-grid-1x2"></i> Dashboard</a>
+      {% if session.user.role != 'viewer' %}
+      <a href="/mhc" class="{{ 'active' if request.path == '/mhc' }}"><i class="bi bi-clipboard2-plus"></i> New Checkup</a>
+      {% endif %}
+      <a href="/reports" class="{{ 'active' if request.path == '/reports' }}"><i class="bi bi-bar-chart-line"></i> Reports</a>
+    </nav>
+
+    <!-- Logged-in user -->
+    <div class="user">
+      <div class="avatar">{{ session.user.name[0] }}</div>
+      <div>
+        <b class="small">{{ session.user.name }}</b>
+        <small>{{ session.user.dept }}</small>
+      </div>
+      <a href="/logout" class="logout" title="Logout"><i class="bi bi-box-arrow-right"></i></a>
+    </div>
+  </aside>
+
+  <!-- Page -->
+  <div class="main">
+    <div class="topbar no-print">
+      <div>
+        <h1>{% block heading %}{% endblock %}</h1>
+        <div class="sub">{% block sub %}{% endblock %}</div>
+      </div>
+      <div class="ms-auto text-muted small"><i class="bi bi-calendar3"></i> <span id="today"></span></div>
+    </div>
+
+    <div class="content">
+      <!-- messages (success / error) -->
+      {% for category, message in get_flashed_messages(with_categories=true) %}
+        <div class="alert alert-{{ category }} no-print">
+          <i class="bi bi-{{ 'check-circle-fill' if category == 'success' else 'exclamation-circle-fill' }}"></i> {{ message }}
+        </div>
+      {% endfor %}
+
+      {% block content %}{% endblock %}
+    </div>
+  </div>
+
+  <script>
+    document.getElementById('today').innerText =
+      new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  </script>
+</body>
+</html>

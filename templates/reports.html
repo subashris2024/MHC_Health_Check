@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% block title %}Reports{% endblock %}
+{% block heading %}Reports{% endblock %}
+{% block sub %}Department-wise status, appraisal file and escalation e-mails{% endblock %}
+{% block content %}
+
+<!-- FR-21: department report -->
+<div class="card">
+  <div class="card-header">
+    <i class="bi bi-building text-primary"></i> Department-wise Report
+    <!-- FR-22 -->
+    {% if session.user.role != 'viewer' %}
+      <a class="btn btn-sm btn-success ms-auto" href="/reports/csv"><i class="bi bi-file-earmark-excel"></i> Download OHS Appraisal File</a>
+    {% endif %}
+  </div>
+  <div class="table-responsive">
+    <table class="table">
+      <thead><tr><th>Department</th><th>Total</th><th>Completed</th><th>Pending</th><th>Overdue</th><th style="width: 30%;">Progress</th></tr></thead>
+      {% for d in depts %}
+      {% set pct = (d.completed * 100 / d.total)|round|int %}
+      <tr>
+        <td class="fw-semibold">{{ d.dept }}</td><td>{{ d.total }}</td>
+        <td><span class="badge badge-Completed">{{ d.completed }}</span></td>
+        <td><span class="badge badge-Pending">{{ d.total - d.completed }}</span></td>
+        <td><span class="badge badge-Overdue">{{ d.overdue }}</span></td>
+        <td>
+          <div class="d-flex align-items-center gap-2">
+            <div class="progress flex-grow-1" style="height: 8px;">
+              <div class="progress-bar" style="width: {{ pct }}%; background: var(--brand);"></div>
+            </div>
+            <small class="text-muted">{{ pct }}%</small>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+</div>
+
+<!-- FR-23, 24, 25: reminder and escalation e-mails (OHS staff only) -->
+{% if session.user.role == 'staff' %}
+<div class="card">
+  <div class="card-header"><i class="bi bi-envelope-paper text-primary"></i> Reminder &amp; Escalation E-mails</div>
+  <div class="card-body">
+    <div class="row g-2 mb-3 small">
+      <div class="col-md-4"><div class="p-2 rounded" style="background: var(--brand-light);"><b>Up to 30 days late</b><br>Reminder to employee</div></div>
+      <div class="col-md-4"><div class="p-2 rounded" style="background: var(--warn-bg);"><b>31 - 60 days late</b><br>Escalate to department GM</div></div>
+      <div class="col-md-4"><div class="p-2 rounded" style="background: var(--bad-bg);"><b>More than 60 days late</b><br>Escalate to CGM</div></div>
+    </div>
+
+    <form method="post" action="/reports/send-emails" class="d-flex flex-wrap align-items-center gap-3">
+      <div><label class="form-label mb-0">Month (pending up to)</label>
+        <input type="month" name="month" value="{{ month }}" class="form-control form-control-sm"></div>
+      <label class="mt-3"><input type="checkbox" name="test" checked> Test mail ([TEST] in subject)</label>
+      <span class="mt-3 small text-muted">BCC: ohs@demo.com</span>
+      <button class="btn btn-primary mt-3 ms-auto"><i class="bi bi-send"></i> Send E-mails</button>
+    </form>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm">
+      <thead><tr><th>Time</th><th>Type</th><th>To</th><th>BCC</th><th>Subject</th></tr></thead>
+      {% for m in emails %}
+      <tr>
+        <td class="small text-nowrap">{{ m.sent_at }}</td>
+        <td><span class="badge {{ 'badge-Scheduled' if m.type == 'Reminder' else 'badge-Pending' if m.type == 'GM Escalation' else 'badge-Overdue' }}">{{ m.type }}</span></td>
+        <td class="small">{{ m.to_addr }}</td><td class="small">{{ m.bcc }}</td><td class="small">{{ m.subject }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="text-center text-muted py-3">No e-mails sent yet</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

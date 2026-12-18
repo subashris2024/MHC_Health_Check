@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard{% endblock %}
+{% block heading %}Checkup Status Dashboard{% endblock %}
+{% block sub %}Master Health Checkup status of every employee{% endblock %}
+{% block content %}
+
+{% set completed = employees|selectattr('status', 'equalto', 'Completed')|list|length %}
+{% set overdue = employees|selectattr('overdue')|list|length %}
+
+<!-- Count boxes -->
+<div class="row g-3 mb-2">
+  <div class="col-md-3"><div class="card kpi">
+    <div class="kpi-icon ic-brand"><i class="bi bi-people"></i></div>
+    <div><div class="num">{{ employees|length }}</div><div class="lbl">Total Employees</div></div>
+  </div></div>
+  <div class="col-md-3"><div class="card kpi">
+    <div class="kpi-icon ic-ok"><i class="bi bi-check2-circle"></i></div>
+    <div><div class="num">{{ completed }}</div><div class="lbl">Completed</div></div>
+  </div></div>
+  <div class="col-md-3"><div class="card kpi">
+    <div class="kpi-icon ic-warn"><i class="bi bi-hourglass-split"></i></div>
+    <div><div class="num">{{ employees|length - completed }}</div><div class="lbl">Pending</div></div>
+  </div></div>
+  <div class="col-md-3"><div class="card kpi">
+    <div class="kpi-icon ic-bad"><i class="bi bi-alarm"></i></div>
+    <div><div class="num">{{ overdue }}</div><div class="lbl">Overdue</div></div>
+  </div></div>
+</div>
+
+<div class="card">
+  <div class="card-header"><i class="bi bi-list-check text-primary"></i> Employees</div>
+  <div class="table-responsive">
+    <table class="table table-hover">
+      <thead>
+        <tr><th>PRNO</th><th>Name</th><th>Department</th><th>Due Date</th><th>Status</th><th>Remarks</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+      {% for e in employees %}
+        <tr>
+          <td class="fw-semibold">{{ e.prno }}</td><td>{{ e.name }}</td><td>{{ e.dept }}</td><td>{{ e.due_date }}</td>
+          <td>
+            <span class="badge badge-{{ e.status }}">{{ e.status }}</span>
+            {% if e.overdue %}<span class="badge badge-Overdue"><i class="bi bi-alarm"></i> Overdue</span>{% endif %}
+          </td>
+          <td class="small text-muted">{{ e.remarks }}</td>
+          <td class="text-nowrap">
+            {% if session.user.role != 'viewer' %}
+              <a class="btn btn-sm btn-primary" href="/mhc?prno={{ e.prno }}" title="New checkup"><i class="bi bi-clipboard2-plus"></i> MHC</a>
+              {% if e.last_id %}<a class="btn btn-sm btn-light-outline" href="/view/{{ e.last_id }}" title="View record"><i class="bi bi-eye"></i></a>{% endif %}
+            {% endif %}
+
+            <!-- FR-20: update status (OHS staff only) -->
+            {% if session.user.role == 'staff' %}
+            <form method="post" action="/status/{{ e.prno }}" class="d-inline-flex gap-1 align-middle">
+              <select name="status" class="form-select form-select-sm" style="width: 115px;">
+                {% for s in ['Pending', 'Scheduled', 'Completed'] %}
+                  <option {% if s == e.status %}selected{% endif %}>{{ s }}</option>
+                {% endfor %}
+              </select>
+              <input name="remarks" class="form-control form-control-sm" placeholder="Remarks" style="width: 110px;">
+              <button class="btn btn-sm btn-accent" title="Update status"><i class="bi bi-arrow-repeat"></i></button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+{% block title %}MHC Record{% endblock %}
+{% block heading %}MHC Record - {{ data.name }}{% endblock %}
+{% block sub %}Checkup done on {{ data.mhc_date }} &middot; {{ history|length }} earlier checkup(s){% endblock %}
+{% block content %}
+
+<div class="no-print mb-3 d-flex gap-2">
+  <a class="btn btn-light-outline" href="/dashboard"><i class="bi bi-arrow-left"></i> Go Back</a>
+  <button class="btn btn-primary ms-auto" onclick="printReport()"><i class="bi bi-printer"></i> Print / Save PDF</button>
+</div>
+
+{# FR-14: page 1 = sections 1-8, page 2 = sections 9-16 #}
+{% for page in [sections[:8], sections[8:]] %}
+{% set page_no = loop.index %}
+<div class="page">
+
+  <!-- CPCL letterhead: only when printing (FR-15) -->
+  <div class="print-only letterhead">
+    <div class="lh-title">Chennai Petroleum Corporation Limited</div>
+    <div>Occupational Health Services - Master Health Checkup Report &nbsp; | &nbsp; Page {{ page_no }} of 2</div>
+  </div>
+
+  <!-- Employee banner (on screen once, in print on both pages) -->
+  <div class="emp-banner mb-3 {% if page_no == 2 %}print-only{% endif %}">
+    <div class="row">
+      {% for lbl, val in [('PRNO', data.prno), ('Name', data.name), ('Age', data.age), ('Department', data.dept), ('MHC Date', data.mhc_date)] %}
+        <div class="col"><div class="lbl">{{ lbl }}</div><div class="val">{{ val }}</div></div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% for sec in page %}
+  {% set no = loop.index + (8 if page_no == 2 else 0) %}
+  <!-- FR-07: 16 numbered sections -->
+  <div class="card">
+    <div class="card-header">
+      <span class="sec-no">{{ no }}</span><span class="print-only">.</span>
+      <i class="bi bi-{{ sec.icon }} text-primary no-print"></i> {{ sec.title }}
+      <button class="btn btn-sm btn-light-outline ms-auto no-print"
+        onclick="document.getElementById('hist{{ no }}').classList.toggle('d-none')">
+        <i class="bi bi-clock-history"></i> View History</button>
+    </div>
+    <div class="card-body row kv">
+      {% for label, value in section_rows(sec, data) %}
+        <div class="col-6 col-md-4"><small>{{ label }}:</small> <b>{{ value }}</b></div>
+      {% endfor %}
+    </div>
+
+    <!-- FR-08: View History - this section from older checkups -->
+    <div class="card-footer small d-none no-print" id="hist{{ no }}">
+      {% for h in history %}
+        <div><b>{{ h.mhc_date }}:</b>
+          {% for label, value in section_rows(sec, h) %}{{ label }}: {{ value }}{% if not loop.last %} | {% endif %}{% endfor %}
+        </div>
+      {% else %}
+        No earlier checkups
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+
+  {% if page_no == 2 %}
+  <!-- Medical Officer signature line (FR-15) -->
+  <div class="print-only signature">
+    ______________________________<br>Signature of Medical Officer ({{ rec.officer }})
+  </div>
+  {% endif %}
+</div>
+{% endfor %}
+
+<!-- FR-13: entry audit details, screen only (FR-16) -->
+<div class="card no-print">
+  <div class="card-body small text-muted d-flex flex-wrap gap-4">
+    <span><i class="bi bi-person-check"></i> Entered by: <b>{{ rec.entered_by }}</b></span>
+    <span>Name: <b>{{ rec.entered_name }}</b></span>
+    <span>Department: <b>{{ rec.entered_dept }}</b></span>
+    <span><i class="bi bi-clock"></i> On: <b>{{ rec.created_at }}</b></span>
+  </div>
+</div>
+
+<script>
+  // FR-14, FR-17: every page must fit on one A4 sheet.
+  // The page size is set in millimetres, so it is the same on every monitor.
+  // If a page has too much text, make its font a little smaller until it fits.
+  function fitPages() {
+    document.body.classList.add('printing');
+    document.querySelectorAll('.page').forEach(page => {
+      let size = 9;
+      page.style.fontSize = size + 'pt';
+      while (page.scrollHeight > page.clientHeight && size > 5) {
+        size = size - 0.25;
+        page.style.fontSize = size + 'pt';
+      }
+    });
+  }
+  window.addEventListener('beforeprint', fitPages);       // also works with Ctrl+P
+  window.addEventListener('afterprint', () => {
+    document.body.classList.remove('printing');
+    document.querySelectorAll('.page').forEach(page => page.style.fontSize = '');
+  });
+
+  function printReport() {   // FR-18
+    alert('In the print window select: A4, Two-sided printing, Flip on long edge.');
+    window.print();
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,153 @@
+{% extends 'base.html' %}
+{% block title %}New Checkup{% endblock %}
+{% block heading %}New Master Health Checkup{% endblock %}
+{% block sub %}Enter the PRNO, fill both steps and submit{% endblock %}
+{% block content %}
+
+{# ---------- "Normal" tick + text box (used by CNS, Eye, Ears) ---------- #}
+{% macro normal_box(label, name) %}
+  <label class="form-label fw-semibold">{{ label }}</label>
+  <div class="input-group">
+    <span class="input-group-text">
+      <input type="checkbox" name="{{ name }}_normal" class="me-1" {% if data.get(name ~ '_normal') %}checked{% endif %}> Normal
+    </span>
+    <input class="form-control" name="{{ name }}" value="{{ data.get(name, '') }}">
+  </div>
+{% endmacro %}
+
+{# ---------- one form field (types come from fields.py) ---------- #}
+{% macro field(label, name, type, options) %}
+  {% set value = data.get(name, '') %}
+  {% set wide = type in ['check', 'area', 'cond', 'family', 'lr'] %}
+
+  {# EP-08: remarks boxes are hidden until their option is selected #}
+  <div class="{{ 'col-md-12' if wide else 'col-md-4' }} mb-2"
+    {% if name in SHOW_IF %}data-show-field="{{ SHOW_IF[name][0] }}" data-show-values="{{ SHOW_IF[name][1]|join(',') }}"{% endif %}>
+
+    {% if type not in ['normal', 'lr'] %}<label class="form-label fw-semibold">{{ label }}</label><br>{% endif %}
+
+    {% if type == 'text' and name == 'prno' %}
+      {# FR-04: auto-complete list of employees #}
+      <input class="form-control" name="prno" id="prno" value="{{ value }}" list="employeeList" maxlength="4" placeholder="Type PRNO">
+      <datalist id="employeeList"></datalist>
+    {% elif type == 'text' %}
+      <input class="form-control" name="{{ name }}" id="{{ name }}" value="{{ value }}">
+    {% elif type == 'num' %}
+      <input class="form-control" name="{{ name }}" id="{{ name }}" value="{{ value }}" type="number" step="any">
+    {% elif type == 'date' %}
+      <input class="form-control" name="{{ name }}" id="{{ name }}" value="{{ value }}" type="date">
+    {% elif type == 'ro' %}
+      <input class="form-control bg-light" name="{{ name }}" id="{{ name }}" value="{{ value }}" readonly>
+    {% elif type == 'area' %}
+      <textarea class="form-control" name="{{ name }}">{{ value }}</textarea>
+    {% elif type == 'select' %}
+      <select class="form-select" name="{{ name }}">
+        <option value="">-- Select --</option>
+        {% for o in options %}<option {% if o == value %}selected{% endif %}>{{ o }}</option>{% endfor %}
+      </select>
+    {% elif type == 'officer' %}
+      <select class="form-select" name="officer" id="officer">
+        <option value="">-- Select Medical Officer --</option>
+        {% for o in officers %}<option {% if o == value %}selected{% endif %}>{{ o }}</option>{% endfor %}
+      </select>
+    {% elif type == 'radio' %}
+      {# radio = only one choice allowed (EP-07) #}
+      {% for o in options %}
+        <label class="me-3"><input type="radio" name="{{ name }}" value="{{ o }}" {% if o == value %}checked{% endif %}> {{ o }}</label>
+      {% endfor %}
+    {% elif type == 'check' %}
+      {% for o in options %}
+        <label class="me-3"><input type="checkbox" name="{{ name }}" value="{{ o }}" {% if o in value %}checked{% endif %}> {{ o }}</label>
+      {% endfor %}
+    {% elif type == 'cond' %}
+      {# Medical history: tick the disease, then choose its status #}
+      <div class="row">
+        {% for o in options %}
+        <div class="col-md-4 mb-2">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text" style="width: 150px;">
+              <input type="checkbox" name="{{ name }}" value="{{ o }}" class="me-1" {% if o in value %}checked{% endif %}> {{ o }}
+            </span>
+            <select class="form-select" name="{{ name }}_{{ o }}">
+              <option value="">Status</option>
+              {% for s in ['Controlled', 'Uncontrolled', 'On treatment'] %}
+                <option {% if data.get(name ~ '_' ~ o) == s %}selected{% endif %}>{{ s }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% elif type == 'family' %}
+      {# Family history: diseases + Alive / Deceased + remarks #}
+      {% for o in options %}
+        <label class="me-3"><input type="checkbox" name="{{ name }}" value="{{ o }}" {% if o in value %}checked{% endif %}> {{ o }}</label>
+      {% endfor %}
+      <div class="row mt-1">
+        <div class="col-md-4">
+          <select class="form-select form-select-sm" name="{{ name }}_status">
+            <option value="">-- Status --</option>
+            {% for s in ['Alive', 'Deceased'] %}<option {% if data.get(name ~ '_status') == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-8">
+          <input class="form-control form-control-sm" name="{{ name }}_remarks" value="{{ data.get(name ~ '_remarks', '') }}" placeholder="Remarks">
+        </div>
+      </div>
+    {% elif type == 'normal' %}
+      {{ normal_box(label, name) }}
+    {% elif type == 'lr' %}
+      {# FR-05: Right and Left panels side by side #}
+      <div class="row">
+        {% for side, side_name in [('r', 'Right'), ('l', 'Left')] %}
+        <div class="col-md-6">
+          <div class="lr-panel">
+            <h6><i class="bi bi-{{ 'r' if side == 'r' else 'l' }}-circle"></i> {{ side_name }}</h6>
+            {% for item_label, item in options %}
+              <div class="mb-2">{{ normal_box(item_label, item ~ '_' ~ side) }}</div>
+            {% endfor %}
+            <label class="form-label fw-semibold">Notes</label>
+            <input class="form-control" name="{{ name }}_notes_{{ side }}" value="{{ data.get(name ~ '_notes_' ~ side, '') }}">
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <span id="status_{{ name }}"></span>
+  </div>
+{% endmacro %}
+
+<!-- Step indicator -->
+<div class="stepper">
+  <div class="step active" id="stepBox1"><span class="dot">1</span>
+    <div><b>Step 1</b><br><small>Employee Details to General Examination</small></div></div>
+  <div class="step" id="stepBox2"><span class="dot">2</span>
+    <div><b>Step 2</b><br><small>Nodes to Review and Diagnosis</small></div></div>
+</div>
+
+<form method="post" id="mhcForm">
+  {% for step in [1, 2] %}
+  <div id="step{{ step }}" {% if step == 2 %}style="display: none;"{% endif %}>
+    {% for sec in sections if sec.step == step %}
+      <div class="card">
+        <div class="card-header"><span class="sec-no">{{ loop.index + (7 if step == 2 else 0) }}</span>
+          <i class="bi bi-{{ sec.icon }} text-primary"></i> {{ sec.title }}</div>
+        <div class="card-body row">
+          {% for f in sec.fields %}{{ field(*f) }}{% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+
+  <!-- Buttons stay at the bottom of the screen -->
+  <div class="action-bar">
+    <button type="button" class="btn btn-light-outline" onclick="goBack()"><i class="bi bi-arrow-left"></i> Go Back</button>
+    <button type="button" class="btn btn-primary ms-auto px-4" id="nextBtn" onclick="next()">Next <i class="bi bi-arrow-right"></i></button>
+    <button type="submit" class="btn btn-success ms-auto px-4" id="submitBtn" style="display: none;"><i class="bi bi-check-circle"></i> Submit</button>
+  </div>
+</form>
+
+<script src="/static/mhc.js"></script>
+{% endblock %}
